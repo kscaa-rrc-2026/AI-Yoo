@@ -80,3 +80,41 @@ export enum DocumentRequestStatus {
   REJECTED = 'rejected',
   WAIVED = 'waived',
 }
+
+/** Per-engagement checklist item disposition (spec 4.2) — OWNED BY PART B. */
+export enum ChecklistDisposition {
+  REQUIRED = 'required',
+  WAIVED = 'waived',
+  NOT_APPLICABLE = 'not_applicable',
+}
+
+/** Who put the file in (document_requests.submission_source) — OWNED BY PART C. */
+export enum SubmissionSource {
+  INTERNAL_UPLOAD = 'internal_upload',
+  CLIENT_UPLOAD = 'client_upload',
+}
+
+/** client_documents.staleness_status (spec 2.2), derived — OWNED BY PART C. */
+export enum StalenessStatus {
+  CURRENT = 'current',
+  NEARING_EXPIRY = 'nearing_expiry',
+  STALE = 'stale',
+}
+
+/** In-app notification categories (spec 4.4) — OWNED BY PART D. */
+export enum NotificationType {
+  ENGAGEMENT_STARTED = 'engagement_started',
+  DOCUMENT_SUBMITTED = 'document_submitted',
+  DOCUMENT_VERIFIED = 'document_verified',
+  DOCUMENT_REJECTED = 'document_rejected',
+  DEADLINE_REMINDER = 'deadline_reminder',
+  OVERDUE_ESCALATION = 'overdue_escalation',
+}
+
+/**
+ * Canonical cross-module event names (spec 4.3/4.4). Defined once here so the
+ * emitter (Part C) and the listener (Part D) can never drift on the string —
+ * this reconciles the underscore/hyphen mismatch found at integration.
+ */
+export const DOCUMENT_STATUS_CHANGED_EVENT = 'document.status_changed';
+export const ENGAGEMENT_CREATED_EVENT = 'engagement.created';

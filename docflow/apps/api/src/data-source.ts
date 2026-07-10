@@ -5,6 +5,7 @@ import { UserEntity } from './modules/auth/entities/user.entity';
 import { SessionEntity } from './modules/auth/entities/session.entity';
 import { AdminAuditLogEntity } from './modules/auth/entities/admin-audit-log.entity';
 import { InitAuth1720000000000 } from './migrations/1720000000000-InitAuth';
+import { InitDomain1730000000000 } from './migrations/1730000000000-InitDomain';
 
 const config = loadConfig();
 
@@ -22,5 +23,5 @@ export const AppDataSource = new DataSource({
   synchronize: false,
   logging: config.nodeEnv === 'development' ? ['error', 'warn'] : ['error'],
   entities: [UserEntity, SessionEntity, AdminAuditLogEntity],
-  migrations: [InitAuth1720000000000],
+  migrations: [InitAuth1720000000000, InitDomain1730000000000],
 });
