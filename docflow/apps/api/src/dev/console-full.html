@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DocFlow · Full integration test console</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.55 system-ui, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+  header { padding: 14px 22px; background: #1e293b; border-bottom: 1px solid #334155; position: sticky; top: 0; z-index: 5; }
+  header h1 { margin: 0; font-size: 15px; }
+  header p { margin: 3px 0 0; color: #94a3b8; font-size: 12px; }
+  .state { padding: 6px 22px; font-size: 11px; color: #cbd5e1; background:#172033; border-bottom:1px solid #334155; }
+  .state b { color:#7dd3fc; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; padding: 18px 22px; max-width: 1300px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px; }
+  .card h2 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #7dd3fc; }
+  .card .step { font-size:11px; color:#64748b; margin-bottom:8px; }
+  label { display: block; margin: 6px 0 2px; font-size: 11px; color: #94a3b8; }
+  input, select { width: 100%; padding: 7px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; }
+  button { margin-top: 10px; padding: 8px 12px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; font-weight: 600; font-size:13px; }
+  button:hover { background: #1d4ed8; }
+  button.alt { background: #475569; }
+  button.green { background:#16a34a; } button.green:hover{background:#15803d;}
+  pre { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 12px; margin: 0 22px 22px; overflow: auto; max-height: 340px; font-size: 12px; }
+  .ok{color:#4ade80}.bad{color:#f87171}
+</style>
+</head>
+<body>
+<header>
+  <h1>DocFlow — full integration (Parts A + B + C + D)</h1>
+  <p>API: <code id="base"></code> · Walk the steps top-to-bottom. IDs auto-carry between steps.</p>
+</header>
+<div class="state" id="state">Not logged in.</div>
+
+<main>
+  <div class="card">
+    <h2>1 · Login (A)</h2>
+    <div class="step">Sign in as staff. Client login appears after step 3.</div>
+    <label>Email</label><input id="li_email" value="admin@firm.example" />
+    <label>Password</label><input id="li_pw" value="AdminPass!2345" />
+    <label>TOTP (only if 2FA enabled)</label><input id="li_totp" placeholder="123456" />
+    <button onclick="login('staff')">Login as staff</button>
+  </div>
+
+  <div class="card">
+    <h2>2 · Create client (B)</h2>
+    <div class="step">Creates a client record.</div>
+    <label>Display name</label><input id="cl_name" value="Acme Pvt Ltd" />
+    <label>Primary email</label><input id="cl_email" value="owner@acme.example" />
+    <button onclick="createClient()">POST /clients</button>
+  </div>
+
+  <div class="card">
+    <h2>3 · Provision client login (A)</h2>
+    <div class="step">Creates the client's portal account → one-time temp password.</div>
+    <button onclick="provisionClient()">POST /users/clients</button>
+  </div>
+
+  <div class="card">
+    <h2>4 · Create engagement (B → C)</h2>
+    <div class="step">Clones the ITR checklist into document_requests, notifies the client (D).</div>
+    <label>Title</label><input id="en_title" value="ITR Filing AY 2026-27 - Acme" />
+    <label>Due date</label><input id="en_due" type="date" />
+    <button class="green" onclick="createEngagement()">POST /engagements</button>
+  </div>
+
+  <div class="card">
+    <h2>5 · Document requests (C)</h2>
+    <div class="step">List what the engagement needs. Pick one to act on.</div>
+    <button class="alt" onclick="listRequests()">GET /document-requests</button>
+    <label>Selected request</label><select id="req_select"></select>
+  </div>
+
+  <div class="card">
+    <h2>6 · Client login &amp; upload (C)</h2>
+    <div class="step">Log in as the client, then upload a file for the selected request.</div>
+    <button onclick="loginClient()">Login as client (temp pw)</button>
+    <label>File</label><input id="up_file" type="file" />
+    <label>as-of date (for time-bound docs e.g. Bank Statement)</label><input id="up_asof" type="date" />
+    <button class="green" onclick="uploadFile()">Upload → scan → submitted</button>
+  </div>
+
+  <div class="card">
+    <h2>7 · Staff review (C)</h2>
+    <div class="step">Verify or reject the selected (submitted) request.</div>
+    <button class="green" onclick="review('verified')">Verify</button>
+    <button onclick="review('rejected')">Reject</button>
+    <label>Rejection reason</label><input id="rv_reason" placeholder="required to reject" />
+  </div>
+
+  <div class="card">
+    <h2>8 · Notifications (D)</h2>
+    <div class="step">In-app bell. Switch whose notifications you view.</div>
+    <button class="alt" onclick="notifs('staff')">Staff notifications</button>
+    <button class="alt" onclick="notifs('client')">Client notifications</button>
+  </div>
+
+  <div class="card">
+    <h2>9 · Progress &amp; reports (B, D)</h2>
+    <button class="alt" onclick="progress()">Engagement progress</button>
+    <button class="alt" onclick="report('completion-rate-by-engagement-type')">Completion rate</button>
+    <button class="alt" onclick="report('bottlenecks')">Bottlenecks</button>
+    <button class="alt" onclick="report('overdue-items')">Overdue</button>
+    <button class="alt" onclick="report('pending-client-notifications')">Pending-client panel</button>
+    <button class="alt" onclick="runDeadline()">Run deadline sweep</button>
+  </div>
+</main>
+
+<pre id="out">Responses appear here…</pre>
+
+<script>
+  const BASE = location.origin + '/api/v1';
+  document.getElementById('base').textContent = BASE;
+  const S = { staffToken:null, clientToken:null, clientId:null, clientEmail:null, clientTempPw:null,
+              engagementTypeId:null, templateId:null, engagementId:null, requests:[], reference:null };
+  const el = (id) => document.getElementById(id);
+  el('en_due').value = new Date(Date.now()+5*864e5).toISOString().slice(0,10);
+
+  function renderState() {
+    el('state').innerHTML =
+      `staff token: <b>${S.staffToken?'set':'—'}</b> · client: <b>${S.clientEmail||'—'}</b>`+
+      ` (token ${S.clientToken?'set':'—'}, temp pw ${S.clientTempPw||'—'}) · clientId: <b>${S.clientId||'—'}</b>`+
+      ` · engagementId: <b>${S.engagementId||'—'}</b> · requests: <b>${S.requests.length}</b>`;
+  }
+  function show(title, res, body) {
+    const ok = res.status>=200 && res.status<300;
+    el('out').textContent = `[${new Date().toLocaleTimeString()}] ${title} → ${res.status}\n`+
+      (typeof body==='string'?body:JSON.stringify(body,null,2))+'\n\n'+el('out').textContent;
+  }
+  async function call(method, path, opts={}) {
+    const headers={}; if(opts.token) headers.Authorization='Bearer '+opts.token;
+    let body; if(opts.form) body=opts.form; else if(opts.body){headers['Content-Type']='application/json';body=JSON.stringify(opts.body);}
+    const res = await fetch(BASE+path,{method,headers,body});
+    const t = await res.text(); let d=null; if(t){try{d=JSON.parse(t)}catch{d=t}}
+    return {status:res.status, body:d};
+  }
+
+  async function loadReference() {
+    if (S.reference) return S.reference;
+    const r = await fetch(location.origin+'/dev/reference'); S.reference = await r.json();
+    S.engagementTypeId = S.reference.engagementTypeId; S.templateId = S.reference.templateId;
+    return S.reference;
+  }
+
+  async function login(kind){
+    const body={email:el('li_email').value.trim(),password:el('li_pw').value.trim()};
+    const totp=el('li_totp').value.trim(); if(totp)body.totpCode=totp;
+    const {res,body:b}=await callRes('POST','/auth/login',{body});
+    if(b?.accessToken){ S.staffToken=b.accessToken; }
+    renderState(); show('login (staff)',res,b);
+  }
+  async function callRes(m,p,o){ const r=await call(m,p,o); return {res:{status:r.status},body:r.body}; }
+
+  async function createClient(){
+    const {res,body}=await callRes('POST','/clients',{token:S.staffToken,body:{legalName:el('cl_name').value,displayName:el('cl_name').value,primaryEmail:el('cl_email').value}});
+    if(body?.id){S.clientId=body.id;} renderState(); show('create client',res,body);
+  }
+  async function provisionClient(){
+    const {res,body}=await callRes('POST','/users/clients',{token:S.staffToken,body:{email:el('cl_email').value,fullName:el('cl_name').value+' Owner',clientId:S.clientId,role:'client_primary'}});
+    if(body?.temporaryPassword){S.clientEmail=el('cl_email').value;S.clientTempPw=body.temporaryPassword;} renderState(); show('provision client login',res,body);
+  }
+  async function createEngagement(){
+    await loadReference();
+    const {res,body}=await callRes('POST','/engagements',{token:S.staffToken,body:{clientId:S.clientId,engagementTypeId:S.engagementTypeId,templateId:S.templateId,name:el('en_title').value,dueDate:new Date(el('en_due').value).toISOString()}});
+    if(body?.id){S.engagementId=body.id;} renderState(); show('create engagement',res,body);
+  }
+  async function listRequests(){
+    const {res,body}=await callRes('GET','/document-requests?engagementId='+S.engagementId,{token:S.staffToken});
+    if(Array.isArray(body)){S.requests=body; const sel=el('req_select'); sel.innerHTML=''; body.forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=`${r.documentTypeName} — ${r.status}`;sel.appendChild(o);});}
+    renderState(); show('list document-requests',res,body);
+  }
+  async function loginClient(){
+    const {res,body}=await callRes('POST','/auth/login',{body:{email:S.clientEmail,password:S.clientTempPw}});
+    if(body?.accessToken){S.clientToken=body.accessToken;} renderState(); show('login (client)',res,body);
+  }
+  async function uploadFile(){
+    const f=el('up_file').files[0]; if(!f){show('upload',{status:0},'Pick a file first');return;}
+    const form=new FormData(); form.append('file',f,f.name);
+    const asof=el('up_asof').value; if(asof)form.append('asOfDate',new Date(asof).toISOString());
+    const id=el('req_select').value;
+    const {res,body}=await callRes('POST',`/document-requests/${id}/uploads`,{token:S.clientToken,form});
+    show('client upload',res,body); await listRequests();
+  }
+  async function review(status){
+    const id=el('req_select').value; const b={status}; if(status==='rejected')b.rejectionReason=el('rv_reason').value||'Illegible scan';
+    const {res,body}=await callRes('PATCH',`/document-requests/${id}/review`,{token:S.staffToken,body:b});
+    show('staff review '+status,res,body); await listRequests();
+  }
+  async function notifs(who){
+    const token=who==='staff'?S.staffToken:S.clientToken;
+    const {res,body}=await callRes('GET','/notifications',{token});
+    show(who+' notifications',res,body);
+  }
+  async function progress(){ const {res,body}=await callRes('GET',`/engagements/${S.engagementId}/progress`,{token:S.staffToken}); show('progress',res,body); }
+  async function report(name){ const {res,body}=await callRes('GET','/reports/'+name,{token:S.staffToken}); show('report: '+name,res,body); }
+  async function runDeadline(){ const {res,body}=await callRes('POST','/notifications/dev/run-deadline-check',{token:S.staffToken}); show('deadline sweep',res,body); }
+
+  renderState();
+</script>
+</body>
+</html>

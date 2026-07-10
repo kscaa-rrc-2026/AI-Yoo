@@ -15,6 +15,7 @@
     "smoke": "ts-node src/dev/smoke.ts",
     "smoke:full": "ts-node src/dev/smoke-full.ts",
     "serve:dev": "ts-node src/dev/serve.ts",
+    "serve:full": "ts-node src/dev/serve-full.ts",
     "test": "jest",
     "test:watch": "jest --watch"
   },
