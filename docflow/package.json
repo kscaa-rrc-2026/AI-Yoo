@@ -1,0 +1,16 @@
+{
+  "name": "docflow",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace=@docflow/api",
+    "dev:staff": "npm run dev --workspace=@docflow/staff-portal",
+    "dev:client": "npm run dev --workspace=@docflow/client-portal",
+    "build": "npm run build --workspaces --if-present",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d"
+  }
+}
