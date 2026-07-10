@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DocFlow · Part A test console</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+  header { padding: 16px 24px; background: #1e293b; border-bottom: 1px solid #334155; }
+  header h1 { margin: 0; font-size: 16px; }
+  header p { margin: 4px 0 0; color: #94a3b8; font-size: 12px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; padding: 24px; max-width: 1200px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #7dd3fc; }
+  label { display: block; margin: 8px 0 2px; font-size: 12px; color: #94a3b8; }
+  input { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; }
+  button { margin-top: 12px; padding: 8px 14px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; font-weight: 600; }
+  button:hover { background: #1d4ed8; }
+  button.alt { background: #475569; }
+  .status { padding: 8px 24px; font-size: 12px; }
+  .ok { color: #4ade80; } .bad { color: #f87171; }
+  pre { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 12px; margin: 24px; overflow: auto; max-height: 320px; font-size: 12px; }
+  .token { font-size: 11px; word-break: break-all; color: #fbbf24; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DocFlow — Part A · Auth &amp; User Management test console</h1>
+  <p>API base: <code id="base"></code> · Seeded admin: <code>admin@firm.example</code> / <code>AdminPass!2345</code></p>
+</header>
+<div class="status">Access token: <span id="tok" class="token">(none — log in first)</span></div>
+
+<main>
+  <div class="card">
+    <h2>1 · Staff login</h2>
+    <label>Email</label><input id="li_email" value="admin@firm.example" />
+    <label>Password</label><input id="li_pw" value="AdminPass!2345" />
+    <label>TOTP code (only after 2FA is enabled)</label><input id="li_totp" placeholder="123456" />
+    <button onclick="login()">POST /auth/login</button>
+    <button class="alt" onclick="me()">GET /auth/me</button>
+  </div>
+
+  <div class="card">
+    <h2>2 · Provision a client</h2>
+    <label>Email</label><input id="pc_email" value="client@acme.example" />
+    <label>Full name</label><input id="pc_name" value="Acme Pvt Ltd" />
+    <label>Client ID (UUID — Part B will own this)</label><input id="pc_cid" value="11111111-1111-4111-8111-111111111111" />
+    <button onclick="provision()">POST /users/clients</button>
+    <p style="font-size:12px;color:#94a3b8">Returns a one-time temp password (delivered out-of-band by design).</p>
+  </div>
+
+  <div class="card">
+    <h2>3 · Change password</h2>
+    <label>Current password</label><input id="cp_cur" placeholder="temp or current" />
+    <label>New password</label><input id="cp_new" value="ClientStr0ng!Pass" />
+    <button onclick="changePw()">POST /auth/change-password</button>
+    <p style="font-size:12px;color:#94a3b8">Uses the current access token. Log in as the client first to test their forced change.</p>
+  </div>
+
+  <div class="card">
+    <h2>4 · Staff 2FA</h2>
+    <button onclick="twoFaSetup()">POST /auth/2fa/setup</button>
+    <label>otpauth secret</label><input id="fa_secret" placeholder="(filled by setup)" />
+    <label>TOTP code from authenticator app</label><input id="fa_code" placeholder="123456" />
+    <button onclick="twoFaConfirm()">POST /auth/2fa/confirm</button>
+  </div>
+
+  <div class="card">
+    <h2>5 · Sessions &amp; users</h2>
+    <button onclick="sessions()">GET /auth/sessions</button>
+    <button class="alt" onclick="listUsers()">GET /users</button>
+    <button class="alt" onclick="logout()">POST /auth/logout</button>
+  </div>
+</main>
+
+<pre id="out">Responses appear here…</pre>
+
+<script>
+  const BASE = location.origin + '/api/v1';
+  document.getElementById('base').textContent = BASE;
+  let TOKEN = null;
+
+  function show(title, res, body) {
+    const el = document.getElementById('out');
+    const ok = res.status >= 200 && res.status < 300;
+    el.textContent = `[${new Date().toLocaleTimeString()}] ${title}\n` +
+      `${res.status} ${res.statusText}\n\n` +
+      (typeof body === 'string' ? body : JSON.stringify(body, null, 2)) + '\n\n' + el.textContent;
+  }
+  function setTok(t) {
+    TOKEN = t;
+    document.getElementById('tok').textContent = t ? t.slice(0, 32) + '…' : '(none)';
+  }
+  async function call(method, path, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (TOKEN) headers.Authorization = 'Bearer ' + TOKEN;
+    const res = await fetch(BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    let data = null; const txt = await res.text();
+    try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+    return { res, data };
+  }
+
+  async function login() {
+    const body = { email: v('li_email'), password: v('li_pw') };
+    const totp = v('li_totp'); if (totp) body.totpCode = totp;
+    const { res, data } = await call('POST', '/auth/login', body);
+    if (data && data.accessToken) setTok(data.accessToken);
+    show('POST /auth/login', res, data);
+  }
+  async function me() { const { res, data } = await call('GET', '/auth/me'); show('GET /auth/me', res, data); }
+  async function provision() {
+    const { res, data } = await call('POST', '/users/clients', {
+      email: v('pc_email'), fullName: v('pc_name'), clientId: v('pc_cid'), role: 'client_primary',
+    });
+    if (data && data.temporaryPassword) document.getElementById('cp_cur').value = data.temporaryPassword;
+    show('POST /users/clients', res, data);
+  }
+  async function changePw() {
+    const { res, data } = await call('POST', '/auth/change-password', { currentPassword: v('cp_cur'), newPassword: v('cp_new') });
+    show('POST /auth/change-password', res, data ?? '(204 no content)');
+  }
+  async function twoFaSetup() {
+    const { res, data } = await call('POST', '/auth/2fa/setup');
+    if (data && data.secret) document.getElementById('fa_secret').value = data.secret;
+    show('POST /auth/2fa/setup', res, data);
+  }
+  async function twoFaConfirm() {
+    const { res, data } = await call('POST', '/auth/2fa/confirm', { totpCode: v('fa_code') });
+    show('POST /auth/2fa/confirm', res, data ?? '(204 no content)');
+  }
+  async function sessions() { const { res, data } = await call('GET', '/auth/sessions'); show('GET /auth/sessions', res, data); }
+  async function listUsers() { const { res, data } = await call('GET', '/users'); show('GET /users', res, data); }
+  async function logout() { const { res, data } = await call('POST', '/auth/logout'); setTok(null); show('POST /auth/logout', res, data ?? '(204)'); }
+  function v(id) { return document.getElementById(id).value.trim(); }
+</script>
+</body>
+</html>

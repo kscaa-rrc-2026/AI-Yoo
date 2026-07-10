@@ -1,0 +1,22 @@
+# Dependencies & build output
+node_modules/
+dist/
+build/
+coverage/
+
+# Environment & secrets
+.env
+.env.local
+*.log
+
+# Local tooling / editor
+.claude/
+.DS_Store
+.vscode/
+
+# Embedded Postgres data dirs (local dev only — throwaway)
+.dev-pgdata/
+.smoke-pgdata/
+
+# TypeScript incremental build info
+*.tsbuildinfo

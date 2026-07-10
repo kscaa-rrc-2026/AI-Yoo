@@ -1,0 +1,5 @@
+# Using npm workspaces (see package.json "workspaces"); this file documents the same
+# layout for teams that prefer pnpm. Either package manager works with this structure.
+packages:
+  - 'apps/*'
+  - 'packages/*'

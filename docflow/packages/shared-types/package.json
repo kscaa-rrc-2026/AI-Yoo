@@ -1,0 +1,15 @@
+{
+  "name": "@docflow/shared-types",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TypeScript interfaces & enums shared by the API and both React portals. The DTO is the contract (spec 1.2).",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}
