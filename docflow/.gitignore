@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+coverage/
+*.log
+.env
+.env.local
+.DS_Store
+.dev-pgdata/
+.smoke-pgdata/
+
+# Stray compiled output must never sit next to shared-types source (build goes to dist/)
+packages/shared-types/src/*.js
+packages/shared-types/src/*.d.ts
+packages/shared-types/src/*.js.map

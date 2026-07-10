@@ -1,0 +1,23 @@
+{
+  "name": "docflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Document Collection & Tracking Platform — modular monolith (Part A: Auth & User Management)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:types": "npm run build --workspace @docflow/shared-types",
+    "dev:api": "npm run start:dev --workspace @docflow/api",
+    "build:api": "npm run build --workspace @docflow/api",
+    "migration:run": "npm run migration:run --workspace @docflow/api",
+    "seed:admin": "npm run seed:admin --workspace @docflow/api",
+    "smoke:api": "npm run smoke --workspace @docflow/api",
+    "serve:dev": "npm run serve:dev --workspace @docflow/api",
+    "test:api": "npm run test --workspace @docflow/api"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

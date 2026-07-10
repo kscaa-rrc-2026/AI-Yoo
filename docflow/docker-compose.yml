@@ -1,0 +1,36 @@
+# Local dev infrastructure for the modular monolith.
+# Postgres holds all module tables (Part A owns: users, sessions, admin_audit_log).
+# Redis backs BullMQ for background jobs (not used by Part A, provisioned for Parts C/D).
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: docflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: docflow
+      POSTGRES_PASSWORD: docflow
+      POSTGRES_DB: docflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - docflow_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: docflow-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - docflow_redis:/data
+
+volumes:
+  docflow_pg:
+  docflow_redis:
